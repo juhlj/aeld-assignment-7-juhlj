@@ -10,7 +10,9 @@
 
 #ifdef __KERNEL__
 #include <linux/string.h>
+#include <linux/slab.h>
 #else
+#include <stdlib.h>
 #include <string.h>
 #endif
 
@@ -29,12 +31,42 @@
 struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct aesd_circular_buffer *buffer,
             size_t char_offset, size_t *entry_offset_byte_rtn )
 {
+	bool handling_out = false;
+	size_t offset;
+	uint8_t index = buffer->out_offs;
+	uint8_t units = buffer->in_offs;
+	offset = 0;
+		while (offset < char_offset) {
+			offset += buffer->entry[index].size;	
+			if (index + 1 < units) {
+				index++;
+			} else {
+				if (buffer->full && !handling_out) {
+					index = 0;
+					units = buffer->out_offs;
+					handling_out = true;
+				}
+			}
+		}
+
+
+	if ((char_offset - offset) > 0) {
+		*entry_offset_byte_rtn = (char_offset - (offset - buffer->entry[index].size));
+
+	}
+	if (*entry_offset_byte_rtn > buffer->entry[index].size) {
+		return NULL;
+	}
+
+	if (index < buffer->in_offs) {
+		return &buffer->entry[index];
+	}
+	return NULL;
     /**
     * TODO: implement per description
     */
-    return NULL;
-}
 
+}
 /**
 * Adds entry @param add_entry to @param buffer in the location specified in buffer->in_offs.
 * If the buffer was already full, overwrites the oldest entry and advances buffer->out_offs to the
@@ -43,10 +75,18 @@ struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct
 * Any memory referenced in @param add_entry must be allocated by and/or must have a lifetime managed by the caller.
 */
 void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const struct aesd_buffer_entry *add_entry)
-{
+{	
+		if (buffer->in_offs == AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
+			buffer->full = true;
+			buffer->entry[buffer->out_offs++] = *add_entry;
+			return;
+		}
+		buffer->entry[buffer->in_offs++] = *add_entry;
     /**
+     *
     * TODO: implement per description
     */
+
 }
 
 /**
