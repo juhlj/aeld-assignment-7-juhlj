@@ -97,7 +97,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     mutex_unlock(&dev->lock);
     PDEBUG("write %zu bytes with offset %lld",count,*f_pos);
     
-    return count;
+    return entry.size;
 
 }
 struct file_operations aesd_fops = {
