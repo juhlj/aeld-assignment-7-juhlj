@@ -18,21 +18,33 @@
 #include <linux/cdev.h>
 #include <linux/fs.h> // file_operations
 #include "aesdchar.h"
+#include "asm-generic/errno-base.h"
+#include "linux/gfp_types.h"
+#include "linux/mutex.h"
+#include "linux/slab.h"
 int aesd_major =   0; // use dynamic major
 int aesd_minor =   0;
-
-MODULE_AUTHOR("Your Name Here"); /** TODO: fill in your name **/
+struct aesd_dev dev_aesd;
+MODULE_AUTHOR("juhlj"); /** TODO: fill in your name **/
 MODULE_LICENSE("Dual BSD/GPL");
 
-struct aesd_dev aesd_device;
+
 
 int aesd_open(struct inode *inode, struct file *filp)
 {
+    int ret;
     PDEBUG("open");
-    /**
-     * TODO: handle open
-     */
+    struct aesd_dev *dev = container_of(inode->i_cdev, struct aesd_dev, cdev);
+    	if (!dev) {
+		ret = -ENODEV;
+		goto out;
+	}
+    filp->private_data = dev;
+    
     return 0;
+    out:
+    return ret;
+    	
 }
 
 int aesd_release(struct inode *inode, struct file *filp)
@@ -91,28 +103,35 @@ static int aesd_setup_cdev(struct aesd_dev *dev)
 
 int aesd_init_module(void)
 {
+
     dev_t dev = 0;
     int result;
+
     result = alloc_chrdev_region(&dev, aesd_minor, 1,
             "aesdchar");
     aesd_major = MAJOR(dev);
     if (result < 0) {
         printk(KERN_WARNING "Can't get major %d\n", aesd_major);
-        return result;
+        goto out;
     }
-    memset(&aesd_device,0,sizeof(struct aesd_dev));
-
+    result = mutex_init(&dev_aesd->lock);
+    
     /**
      * TODO: initialize the AESD specific portion of the device
      */
 
-    result = aesd_setup_cdev(&aesd_device);
+    result = aesd_setup_cdev(&dev_aesd);
 
     if( result ) {
         unregister_chrdev_region(dev, 1);
+	goto out;
     }
     return result;
-
+	out_mutex:
+	    mutex_destroy(&dev_aesd.lock);
+	out:
+	unregister_chrdev_region(dev, 1);
+	return result;
 }
 
 void aesd_cleanup_module(void)
