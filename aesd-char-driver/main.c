@@ -114,10 +114,7 @@ int aesd_init_module(void)
         printk(KERN_WARNING "Can't get major %d\n", aesd_major);
         goto out;
     }
-    result = mutex_init(&dev_aesd->lock);
-    	if (result) {
-		goto out_mutex;
-	}
+    mutex_init(&dev_aesd.lock);
     /**
      * TODO: initialize the AESD specific portion of the device
      */
@@ -129,8 +126,6 @@ int aesd_init_module(void)
 	goto out;
     }
     return result;
-	out_mutex:
-	    mutex_destroy(&dev_aesd.lock);
 	out:
 	unregister_chrdev_region(dev, 1);
 	return result;
@@ -141,7 +136,7 @@ void aesd_cleanup_module(void)
     dev_t devno = MKDEV(aesd_major, aesd_minor);
 
     cdev_del(&dev_aesd.cdev);
-
+mutex_destroy(&dev_aesd.lock);
     /**
      * TODO: cleanup AESD specific poritions here as necessary
      */
