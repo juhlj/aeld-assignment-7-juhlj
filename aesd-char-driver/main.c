@@ -115,7 +115,9 @@ int aesd_init_module(void)
         goto out;
     }
     result = mutex_init(&dev_aesd->lock);
-    
+    	if (result) {
+		goto out_mutex;
+	}
     /**
      * TODO: initialize the AESD specific portion of the device
      */
