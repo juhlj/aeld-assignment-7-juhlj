@@ -21,6 +21,8 @@
 #include "aesd-circular-buffer.h"
 #include "aesdchar.h"
 #include "asm-generic/errno-base.h"
+#include "asm/uaccess.h"
+#include "linux/err.h"
 #include "linux/gfp_types.h"
 #include "linux/mutex.h"
 #include "linux/slab.h"
@@ -77,32 +79,26 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 {
     struct aesd_buffer_entry entry;
     struct aesd_dev *dev;
+    long len;
     ssize_t retval = -ENOMEM;
 
     dev = filp->private_data;
 	    if (count >= KMALLOC_MAX_SIZE) {
 		return -ENOMEM;
 	    }
-    entry.buffptr = kzalloc(count, GFP_KERNEL);
-    	if (!entry.buffptr) {
-		retval = -ENOMEM;
-		goto out;
-	}
-
-    if (copy_from_user(entry.buffptr, buf, count)) {;
-	goto out;
-    }
+    entry.buffptr = strndup_user(buf, count);
+    	    if (IS_ERR(entry.buffptr)) {
+		return PTR_ERR(entry.buffptr);
+	    }
     entry.size = strlen(entry.buffptr);
+
     mutex_lock(&dev->lock);
     aesd_circular_buffer_add_entry(&dev->circular_buff, &entry);
     mutex_unlock(&dev->lock);
     PDEBUG("write %zu bytes with offset %lld",count,*f_pos);
     
-    return retval;
-    out:
-    kfree(entry.buffptr);
-    entry.buffptr = NULL;
-    return retval;
+    return count;
+
 }
 struct file_operations aesd_fops = {
     .owner =    THIS_MODULE,
