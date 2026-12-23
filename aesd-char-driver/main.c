@@ -51,7 +51,7 @@ int aesd_open(struct inode *inode, struct file *filp)
 
 int aesd_release(struct inode *inode, struct file *filp)
 {
-    PDEBUG("release");
+   PDEBUG("release");
     /**
      * TODO: handle release
      */
@@ -74,19 +74,21 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 {
     struct aesd_buffer_entry entry;
     struct aesd_dev *dev;
-    ssize_t len, retval = -ENOMEM;
+    ssize_t retval = -ENOMEM;
 
     dev = filp->private_data;
-	    if (count >= KMALLOC_MAX_SIZE)
+	    if (count >= KMALLOC_MAX_SIZE) {
 		return -ENOMEM;
+	    }
     entry.buffptr = kzalloc(count, GFP_KERNEL);
     	if (!entry.buffptr) {
 		retval = -ENOMEM;
 		goto out;
 	}
 
-    if (copy_from_user(entry.buffptr, buf, count));
+    if (copy_from_user(entry.buffptr, buf, count)) {;
 	goto out;
+    }
     entry.size = strlen(entry.buffptr);
     mutex_lock(&dev->lock);
     aesd_circular_buffer_add_entry(&dev->circular_buff, &entry);
