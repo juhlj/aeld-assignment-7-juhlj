@@ -86,7 +86,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	    if (count >= KMALLOC_MAX_SIZE) {
 		return -ENOMEM;
 	    }
-    entry.buffptr = strndup_user(buf, count);
+    entry.buffptr = strdup_user(buf, count);
     	    if (IS_ERR(entry.buffptr)) {
 		return PTR_ERR(entry.buffptr);
 	    }
