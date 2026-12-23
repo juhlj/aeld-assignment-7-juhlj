@@ -63,6 +63,9 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 {
     ssize_t retval = 0;
     PDEBUG("read %zu bytes with offset %lld",count,*f_pos);
+    struct aesd_dev *dev = filp->private_data;
+    struct aesd_buffer_entry *entry = aesd_circular_buffer_find_entry_offset_for_fpos(&dev->circular_buff, count, f_pos);
+
     /**
      * TODO: handle read
      */
@@ -98,6 +101,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     return retval;
     out:
     kfree(entry.buffptr);
+    entry.buffptr = NULL;
     return retval;
 }
 struct file_operations aesd_fops = {
