@@ -17,6 +17,8 @@
 #include <linux/types.h>
 #include <linux/cdev.h>
 #include <linux/fs.h> // file_operations
+#include <linux/string.h>
+#include "aesd-circular-buffer.h"
 #include "aesdchar.h"
 #include "asm-generic/errno-base.h"
 #include "linux/gfp_types.h"
@@ -70,11 +72,30 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
                 loff_t *f_pos)
 {
-    ssize_t retval = -ENOMEM;
+    struct aesd_buffer_entry entry;
+    struct aesd_dev *dev;
+    ssize_t len, retval = -ENOMEM;
+
+    dev = filp->private_data;
+	    if (count >= KMALLOC_MAX_SIZE)
+		return -ENOMEM;
+    entry.buffptr = kzalloc(count, GFP_KERNEL);
+    	if (!entry.buffptr) {
+		retval = -ENOMEM;
+		goto out;
+	}
+
+    if (copy_from_user(entry.buffptr, buf, count));
+	goto out;
+    entry.size = strlen(entry.buffptr);
+    mutex_lock(&dev->lock);
+    aesd_circular_buffer_add_entry(&dev->circular_buff, &entry);
+    mutex_unlock(&dev->lock);
     PDEBUG("write %zu bytes with offset %lld",count,*f_pos);
-    /**
-     * TODO: handle write
-     */
+    
+    return retval;
+    out:
+    kfree(entry.buffptr);
     return retval;
 }
 struct file_operations aesd_fops = {
@@ -136,7 +157,7 @@ void aesd_cleanup_module(void)
     dev_t devno = MKDEV(aesd_major, aesd_minor);
 
     cdev_del(&dev_aesd.cdev);
-mutex_destroy(&dev_aesd.lock);
+    mutex_destroy(&dev_aesd.lock);
     /**
      * TODO: cleanup AESD specific poritions here as necessary
      */
