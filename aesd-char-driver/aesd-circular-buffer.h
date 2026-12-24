@@ -49,6 +49,7 @@ struct aesd_circular_buffer
     /**
      * set to true when the buffer entry structure is full
      */
+    uint8_t copy_pos;
     bool full;
 };
 
