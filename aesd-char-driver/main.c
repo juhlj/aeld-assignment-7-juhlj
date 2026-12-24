@@ -68,6 +68,7 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
     ssize_t retval = 0;
     PDEBUG("read %zu bytes with offset %lld",count,*f_pos);
     struct aesd_dev *dev = filp->private_data;
+    struct aesd_circular_buffer *circ_buf = &dev->circular_buff;
     struct aesd_buffer_entry *entry = aesd_circular_buffer_find_entry_offset_for_fpos(&dev->circular_buff, count, (ssize_t *)f_pos);
 
     /**
@@ -103,7 +104,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     mutex_lock(&dev->lock);
     circ_buf = &dev->circular_buff;
 
-    circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (index = circ_buf->in_offs) : (circ_buf->out_offs = index) ;
+    circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (index = circ_buf->in_offs) : (index = circ_buf->out_offs) ;
 	    if (!circ_buf->entry[index].buffptr) {
 		if (!(circ_buf->entry[index].buffptr = kzalloc(count, GFP_KERNEL))) {
 			return -ENOMEM;	
@@ -129,6 +130,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 		goto out;
 	}	
     circ_buf->entry[index].size += cpy_len;
+
     if (contains_newline((void *)circ_buf->entry[index].buffptr, len + cpy_len)) {
     	index++;
     }
