@@ -18,9 +18,12 @@
 #include <linux/cdev.h>
 #include <linux/fs.h> // file_operations
 #include <linux/string.h>
+#include <string.h>
 #include "aesd-circular-buffer.h"
 #include "aesdchar.h"
 #include "asm-generic/errno-base.h"
+#include "asm-generic/errno.h"
+#include "asm/string.h"
 #include "asm/uaccess.h"
 #include "linux/err.h"
 #include "linux/gfp_types.h"
@@ -77,27 +80,57 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
                 loff_t *f_pos)
 {
+    char *p, *carry;
     struct aesd_buffer_entry entry;
+    struct aesd_circular_buffer *circ_buf;
     struct aesd_dev *dev;
-    long len;
+    long len, cpy_len;
+    uint8_t index;
     ssize_t retval = -ENOMEM;
-
+	
     dev = filp->private_data;
+    circ_buf = &dev->circular_buff;
 	    if (count >= KMALLOC_MAX_SIZE) {
 		return -ENOMEM;
 	    }
-    entry.buffptr = strdup_user(buf, count);
-    	    if (IS_ERR(entry.buffptr)) {
-		return PTR_ERR(entry.buffptr);
+    if (circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
+	    index = circ_buf->in_offs;
+    } else {
+	index = circ_buf->out_offs;
+    }
+    p = circ_buf->entry[index].buffptr;
+	    if (!p) {
+		if (!(p = kzalloc(count, GFP_KERNEL))) {
+			return -ENOMEM;	
+		}
 	    }
-    entry.size = strlen(entry.buffptr);
-
-    mutex_lock(&dev->lock);
-    aesd_circular_buffer_add_entry(&dev->circular_buff, &entry);
-    mutex_unlock(&dev->lock);
-    PDEBUG("write %zu bytes with offset %lld",count,*f_pos);
+    len = strnlen(p, count);
+    if (len < 0) {
+	retval = len;
+	goto out;	
+    }
     
-    return entry.size;
+    if (len > 0) {
+	carry = kzalloc(count + len, GFP_KERNEL);
+		if (!carry) {
+			retval = -ENOMEM;
+			goto out;
+		}
+	if (!memcpy(carry, p, len)) {
+		goto out_carry;
+	}
+	kfree(p);
+	return strncpy_from_user(carry + len, buf, count);	
+    }
+    return strncpy_from_user(p, buf, count);	   
+
+
+out_carry:
+	kfree(carry);
+ 	return retval;
+out:
+    kfree(p);
+    return retval;
 
 }
 struct file_operations aesd_fops = {
