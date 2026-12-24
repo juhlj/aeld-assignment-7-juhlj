@@ -130,7 +130,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 		goto out;
 	}	
     circ_buf->entry[index].size += cpy_len;
-    if (contains_newline(circ_buf->entry[index].buffptr, len + cpy_len)) {
+    if (contains_newline((void *)circ_buf->entry[index].buffptr, len + cpy_len)) {
     	index++;
     }
     circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (circ_buf->in_offs = index) : (circ_buf->out_offs = index);
