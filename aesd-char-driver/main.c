@@ -123,12 +123,16 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	kfree(p);
 	cpy_len = strncpy_from_user(carry + len, buf, count);
 		if (cpy_len < 0) {
-			free(carry);
+			kfree(carry);
 			return cpy_len;
+		}
+		if (cpy_len) {
+			retval = 0;
+			goto out_carry;
 		}
 	circ_buf->entry[index].buffptr = carry;
 	circ_buf->entry[index].size = cpy_len + count;
-	if (contains_newline(a, cpy_len + len)) {
+	if (contains_newline(carry, cpy_len + len)) {
 		index++;
 
 	}
