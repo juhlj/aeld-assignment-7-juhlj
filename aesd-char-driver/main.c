@@ -18,7 +18,6 @@
 #include <linux/cdev.h>
 #include <linux/fs.h> // file_operations
 #include <linux/string.h>
-#include <string.h>
 #include "aesd-circular-buffer.h"
 #include "aesdchar.h"
 #include "asm-generic/errno-base.h"
