@@ -88,10 +88,11 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     ssize_t retval = -ENOMEM;
 	
     dev = filp->private_data;
-    circ_buf = &dev->circular_buff;
+
 	    if (count >= KMALLOC_MAX_SIZE) {
 		return -ENOMEM;
 	    }
+    circ_buf = &dev->circular_buff;
     if (circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
 	    index = circ_buf->in_offs;
     } else {
