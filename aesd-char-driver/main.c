@@ -114,13 +114,12 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	retval = len;
 	goto out;	
     }
-    if (len > 0) {
+    if (len) {
 	if (!(circ_buf->entry[index].buffptr = krealloc(circ_buf->entry[index].buffptr, count + len, GFP_KERNEL))) {
 		return -ENOMEM;
 	}
-		
     }
-    cpy_len = strncpy_from_user(p + len, buf, count);
+    cpy_len = strncpy_from_user(circ_buf->entry[index].buffptr + len, buf, count);
     	if (cpy_len < 0) {
 		retval = cpy_len;
 		goto out;
