@@ -83,7 +83,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     struct aesd_buffer_entry entry;
     struct aesd_circular_buffer *circ_buf;
     struct aesd_dev *dev;
-    long len, cpy_len;
+    long len;
     uint8_t index;
     ssize_t retval = -ENOMEM;
 	
