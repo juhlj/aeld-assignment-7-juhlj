@@ -75,15 +75,20 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
      */
     return retval;
 }
+bool contains_newline(void *p, ssize_t count) {
+	if (memchr(p, 0x0a, count)) {
+		return true;	
+	}
+	return false;
 
+}
 ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
                 loff_t *f_pos)
 {
-    char *p, *carry;
-    struct aesd_buffer_entry entry;
+    char *p, *carry = NULL;
     struct aesd_circular_buffer *circ_buf;
     struct aesd_dev *dev;
-    long len;
+    long len, cpy_len;
     uint8_t index;
     ssize_t retval = -ENOMEM;
 	
@@ -96,11 +101,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 		return -EINVAL;
 	    } 
     circ_buf = &dev->circular_buff;
-    if (circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
-	    index = circ_buf->in_offs;
-    } else {
-	index = circ_buf->out_offs;
-    }
+    circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (index = circ_buf->in_offs) : (circ_buf->out_offs = index) ;
     p = circ_buf->entry[index].buffptr;
 	    if (!p) {
 		if (!(p = kzalloc(count, GFP_KERNEL))) {
@@ -112,21 +113,40 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	retval = len;
 	goto out;	
     }
-    
     if (len > 0) {
 	carry = kzalloc(count + len, GFP_KERNEL);
 		if (!carry) {
 			retval = -ENOMEM;
 			goto out;
 		}
-	if (!memcpy(carry, p, len)) {
-		goto out_carry;
-	}
+	memcpy(carry, p, len);	
 	kfree(p);
-	return strncpy_from_user(carry + len, buf, count);	
-    }
-    return strncpy_from_user(p, buf, count);	   
+	cpy_len = strncpy_from_user(carry + len, buf, count);
+		if (cpy_len < 0) {
+			free(carry);
+			return cpy_len;
+		}
+	circ_buf->entry[index].buffptr = carry;
+	circ_buf->entry[index].size = cpy_len + count;
+	if (contains_newline(a, cpy_len + len)) {
+		index++;
 
+	}
+	circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (circ_buf->in_offs = index) : (circ_buf->out_offs = index) ;
+    }
+    cpy_len = strncpy_from_user(p, buf, count);
+    	if (cpy_len < 0) {
+		retval = cpy_len;
+		goto out;
+	}
+	if (!cpy_len) {
+		retval = 0;
+		goto out;
+	}	
+    circ_buf->entry[index].buffptr = p;
+    circ_buf->entry[index].size = cpy_len;
+    circ_buf->in_offs = index++;
+    return cpy_len;
 
 out_carry:
 	kfree(carry);
