@@ -145,7 +145,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 			return -ENOMEM;	
 		}
 	    }
-    len = strnlen(circ_buf->entry[index].buffptr, count);
+    len = strnlen(circ_buf->entry[index].buffptr, circ_buf->entry[index].size);
     if (len < 0) {
 	retval = len;
 	goto out;	
