@@ -98,18 +98,19 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 		(circ_buf->entry[index].size - do_copy) == 0 ? index++ : index;
 	}
 	mutex_unlock(&dev->lock);
-    	retval = copy_to_user(buf, fill, count);
-	if (retval) {
-		goto out;	
-	};
+    	if (copy_to_user(buf, fill, count)) {
+		goto out;
+		retval = -EFAULT;
+	}
 
+	
 	retval = count;
     /**
      * TODO: handle read
      */
 out:
     kfree(fill);
-    return retval;
+    return pos;
 }
 bool contains_newline(void *p, ssize_t count) {
 	if (memchr(p, 0x0a, count)) {
