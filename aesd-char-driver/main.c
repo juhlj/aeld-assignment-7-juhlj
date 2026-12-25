@@ -94,7 +94,7 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 		memcpy(fill + pos, entry, do_copy);
 
 		pos += do_copy;
-		copy_left =- do_copy;
+		copy_left -= do_copy;
 		(circ_buf->entry[index].size - do_copy) == 0 ? index++ : index;
 	}
 	mutex_unlock(&dev->lock);
