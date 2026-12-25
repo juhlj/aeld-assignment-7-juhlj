@@ -28,6 +28,7 @@
 #include "linux/gfp_types.h"
 #include "linux/mutex.h"
 #include "linux/slab.h"
+#include "linux/uaccess.h"
 int aesd_major =   0; // use dynamic major
 int aesd_minor =   0;
 struct aesd_dev dev_aesd;
@@ -65,15 +66,49 @@ int aesd_release(struct inode *inode, struct file *filp)
 ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
                 loff_t *f_pos)
 {
-    ssize_t retval = 0;
+    void *fill, *entry;
+    ssize_t do_copy, copy_left, retval = 0;
+    off_t pos = 0;
+    uint8_t index = 0;
     PDEBUG("read %zu bytes with offset %lld",count,*f_pos);
     struct aesd_dev *dev = filp->private_data;
     struct aesd_circular_buffer *circ_buf = &dev->circular_buff;
-    struct aesd_buffer_entry *entry = aesd_circular_buffer_find_entry_offset_for_fpos(&dev->circular_buff, count, (ssize_t *)f_pos);
+    fill = kzalloc(count, GFP_KERNEL);
+    	if (!fill) { 
+		return -ENOMEM;
+	} 
 
+	copy_left = count;
+	mutex_lock(&dev->lock);
+	
+	while (copy_left && index < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) 
+	{
+		copy_left < circ_buf->entry[index].size ? do_copy = (circ_buf->entry[index].size - copy_left) : (do_copy = circ_buf->entry[index].size) ;
+
+		entry = circ_buf->entry[index].buffptr;
+
+			if (!entry || !do_copy) {
+				break;
+			}
+
+		memcpy(fill + pos, entry, do_copy);
+
+		pos += do_copy;
+		copy_left =- do_copy;
+		(circ_buf->entry[index].size - do_copy) == 0 ? index++ : index;
+	}
+	mutex_unlock(&dev->lock);
+    	retval = copy_to_user(buf, fill, count);
+	if (retval) {
+		goto out;	
+	};
+
+	retval = count;
     /**
      * TODO: handle read
      */
+out:
+    kfree(fill);
     return retval;
 }
 bool contains_newline(void *p, ssize_t count) {
