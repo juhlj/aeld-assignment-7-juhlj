@@ -36,8 +36,14 @@ struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct
 	uint8_t index = buffer->out_offs;
 	uint8_t units = buffer->in_offs;
 	offset = 0;
+#ifdef __KERNEL__
+	if (char_offset == buffer->size) {
+		return buffer->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? &buffer->entry[buffer->in_offs] : &buffer->entry[buffer->out_offs] ;
+	}
+#endif
 		while (offset < char_offset) {
 			offset += buffer->entry[index].size;	
+
 			if (index + 1 < units) {
 				index++;
 			} else {
@@ -48,8 +54,6 @@ struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct
 				}
 			}
 		}
-
-
 	if ((char_offset - offset) > 0) {
 		*entry_offset_byte_rtn = (char_offset - (offset - buffer->entry[index].size));
 
