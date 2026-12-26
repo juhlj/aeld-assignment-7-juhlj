@@ -176,11 +176,11 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 		goto out;
 	}	
     entry.size += cpy_len;
-    
+    *f_pos += cpy_len;   
     if (contains_newline((void *)entry.buffptr, len + cpy_len)) {
     	aesd_circular_buffer_add_entry(circ_buf, &entry);
     }
-    update_fpos(f_pos, circ_buf);
+
     mutex_unlock(&dev->lock);
     return cpy_len;
 
