@@ -84,6 +84,7 @@ void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const s
 			#ifdef __KERNEL__
 			kfree(ent.buffptr);
 			ent.buffptr = NULL;
+			ent.size = 0;
 			#endif
 			buffer->full = true;
 			buffer->entry[buffer->out_offs++] = *add_entry;

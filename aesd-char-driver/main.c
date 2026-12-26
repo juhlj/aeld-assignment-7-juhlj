@@ -57,6 +57,14 @@ int aesd_open(struct inode *inode, struct file *filp)
 int aesd_release(struct inode *inode, struct file *filp)
 {
    PDEBUG("release");
+   struct aesd_dev *dev = (struct aesd_dev *)filp->private_data;
+   struct aesd_circular_buffer *circ_buf = &aesd_dev->circular_buff;
+
+   for (int i = 0;i < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;i++) {
+	   if (circ_buf->entry[i].buffptr) {
+		dev->filesize += circ_buf->entry[i].size;
+	   }
+   }
     /**
      * TODO: handle release
      */
@@ -70,9 +78,14 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
     ssize_t do_copy, copy_left, retval = 0;
     off_t pos = 0;
     uint8_t index = 0;
+
     PDEBUG("read %zu bytes with offset %lld",count,*f_pos);
+
     struct aesd_dev *dev = filp->private_data;
     struct aesd_circular_buffer *circ_buf = &dev->circular_buff;
+    if (*f_pos >= dev->filesize) {
+	return 0;
+    }
     fill = kzalloc(count, GFP_KERNEL);
     	if (!fill) { 
 		return -ENOMEM;
@@ -102,9 +115,8 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 		goto out;
 		retval = -EFAULT;
 	}
+	*f_pos += count;
 
-	
-	retval = count;
     /**
      * TODO: handle read
      */
