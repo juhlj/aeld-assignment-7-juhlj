@@ -54,9 +54,7 @@ int aesd_open(struct inode *inode, struct file *filp)
     return ret;
     	
 }
-void update_fpos(loff_t *fpos, struct aesd_circular_buffer *circ) {
-	*fpos = circ->size;
-}
+
 int aesd_release(struct inode *inode, struct file *filp)
 {
    PDEBUG("release");
@@ -113,6 +111,7 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 		goto out;
 		retval = -EFAULT;
 	}
+	*f_pos += pos;
 	mutex_unlock(&dev->lock);
     /**
      * TODO: handle read

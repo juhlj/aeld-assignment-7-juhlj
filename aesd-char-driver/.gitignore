@@ -11,3 +11,4 @@ linux*
 .clang*
 .main*
 *.o
+t.sh
