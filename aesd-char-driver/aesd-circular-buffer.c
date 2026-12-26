@@ -92,7 +92,7 @@ void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const s
 			return;
 		}
 		#ifdef __KERNEL__
-		memcpy(&buffer->entry[buffer->in_offs], add_entry, sizeof(struct aesd_buffer_entry));
+		memcpy(&buffer->entry[buffer->in_offs++], add_entry, sizeof(struct aesd_buffer_entry));
 		buffer->size += add_entry->size;
 		#else
 		buffer->entry[buffer->in_offs++] = *add_entry;
