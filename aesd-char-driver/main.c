@@ -122,7 +122,9 @@ bool contains_newline(void *p, ssize_t count) {
 ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
                 loff_t *f_pos)
 {
-
+    void *entryptr;
+    struct aesd_buffer_entry entry;
+    size_t entry_rtn;
     struct aesd_circular_buffer *circ_buf;
     struct aesd_dev *dev;
     long len, cpy_len;
@@ -139,24 +141,25 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	    } 
     mutex_lock(&dev->lock);
     circ_buf = &dev->circular_buff;
+    if (entryptr = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, *f_pos, &entry_rtn)) {
+	entry = *(struct aesd_buffer_entry *)entryptr;
+    } else {
+	if (!(entry.buffptr = kzalloc(count, GFP_KERNEL))) { 
+		return -ENOMEM;	
+	};
 
-    circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (index = circ_buf->in_offs) : (index = circ_buf->out_offs) ;
-	    if (!circ_buf->entry[index].buffptr) {
-		if (!(circ_buf->entry[index].buffptr = kzalloc(count, GFP_KERNEL))) {
-			return -ENOMEM;	
-		}
-	    }
-    len = strnlen(circ_buf->entry[index].buffptr, circ_buf->entry[index].size);
+    }
+    len = strnlen(entry.buffptr, entry.size);
     if (len < 0) {
 	retval = len;
 	goto out;	
     }
     if (len) {
-	if (!(circ_buf->entry[index].buffptr = krealloc(circ_buf->entry[index].buffptr, count + len, GFP_KERNEL))) {
+	if (!(entry.buffptr = krealloc(entry.buffptr, count + len, GFP_KERNEL))) {
 		return -ENOMEM;
 	}
     }
-    cpy_len = strncpy_from_user(circ_buf->entry[index].buffptr + len, buf, count);
+    cpy_len = strncpy_from_user(entry.buffptr + len, buf, count);
     	if (cpy_len < 0) {
 		retval = cpy_len;
 		goto out;
@@ -165,12 +168,11 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 		retval = 0;
 		goto out;
 	}	
-    circ_buf->entry[index].size += cpy_len;
+    entry.size += cpy_len;
 
-    if (contains_newline((void *)circ_buf->entry[index].buffptr, len + cpy_len)) {
-    	index++;
+    if (contains_newline((void *)entry.buffptr, len + cpy_len)) {
+    	aesd_circular_buffer_add_entry(circ_buf, &entry);
     }
-    circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (circ_buf->in_offs = index) : (circ_buf->out_offs = index);
     mutex_unlock(&dev->lock);
     return cpy_len;
 
