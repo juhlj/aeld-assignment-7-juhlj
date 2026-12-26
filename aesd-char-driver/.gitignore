@@ -7,3 +7,7 @@
 linux_source_cdt
 *.mod
 build
+linux*
+.clang*
+.main*
+*.o

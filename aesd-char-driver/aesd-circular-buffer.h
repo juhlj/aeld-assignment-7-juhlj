@@ -49,8 +49,10 @@ struct aesd_circular_buffer
     /**
      * set to true when the buffer entry structure is full
      */
-    uint8_t copy_pos;
     bool full;
+#ifdef __KERNEL__
+    unsigned long size;
+#endif
 };
 
 extern struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct aesd_circular_buffer *buffer,

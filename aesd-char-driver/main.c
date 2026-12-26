@@ -28,6 +28,7 @@
 #include "linux/gfp_types.h"
 #include "linux/mutex.h"
 #include "linux/slab.h"
+#include "linux/stddef.h"
 #include "linux/uaccess.h"
 int aesd_major =   0; // use dynamic major
 int aesd_minor =   0;
@@ -53,18 +54,16 @@ int aesd_open(struct inode *inode, struct file *filp)
     return ret;
     	
 }
-
+void update_fpos(loff_t *fpos, struct aesd_circular_buffer *circ) {
+	*fpos = circ->size;
+}
 int aesd_release(struct inode *inode, struct file *filp)
 {
    PDEBUG("release");
-   struct aesd_dev *dev = (struct aesd_dev *)filp->private_data;
-   struct aesd_circular_buffer *circ_buf = &aesd_dev->circular_buff;
 
-   for (int i = 0;i < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;i++) {
-	   if (circ_buf->entry[i].buffptr) {
-		dev->filesize += circ_buf->entry[i].size;
-	   }
-   }
+   struct aesd_dev *dev = (struct aesd_dev *)filp->private_data;
+   struct aesd_circular_buffer *circ_buf = &dev->circular_buff;
+   mutex_lock(&dev->lock);
     /**
      * TODO: handle release
      */
@@ -83,7 +82,7 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 
     struct aesd_dev *dev = filp->private_data;
     struct aesd_circular_buffer *circ_buf = &dev->circular_buff;
-    if (*f_pos >= dev->filesize) {
+    if (*f_pos >= circ_buf->size) {
 	return 0;
     }
     fill = kzalloc(count, GFP_KERNEL);
@@ -110,13 +109,12 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 		copy_left -= do_copy;
 		(circ_buf->entry[index].size - do_copy) == 0 ? index++ : index;
 	}
-	mutex_unlock(&dev->lock);
+
     	if (copy_to_user(buf, fill, count)) {
 		goto out;
 		retval = -EFAULT;
 	}
-	*f_pos += count;
-
+	mutex_unlock(&dev->lock);
     /**
      * TODO: handle read
      */
@@ -159,7 +157,6 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	if (!(entry.buffptr = kzalloc(count, GFP_KERNEL))) { 
 		return -ENOMEM;	
 	};
-
     }
     len = strnlen(entry.buffptr, entry.size);
     if (len < 0) {
@@ -181,16 +178,21 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 		goto out;
 	}	
     entry.size += cpy_len;
-
+    
     if (contains_newline((void *)entry.buffptr, len + cpy_len)) {
     	aesd_circular_buffer_add_entry(circ_buf, &entry);
     }
+    update_fpos(f_pos, circ_buf);
     mutex_unlock(&dev->lock);
     return cpy_len;
 
 out:
-    kfree(circ_buf->entry[index].buffptr);
-    circ_buf->entry[index].buffptr = NULL;
+    
+    kfree(entry.buffptr);
+
+    entry.buffptr = NULL;
+    entry.size = 0;
+    mutex_unlock(&dev->lock);
     return retval;
 
 }

@@ -83,6 +83,7 @@ void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const s
 			ent = buffer->entry[buffer->out_offs];
 			#ifdef __KERNEL__
 			kfree(ent.buffptr);
+			buffer->size -= ent.size;
 			ent.buffptr = NULL;
 			ent.size = 0;
 			#endif
@@ -92,9 +93,10 @@ void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const s
 		}
 		#ifdef __KERNEL__
 		memcpy(&buffer->entry[buffer->in_offs], add_entry, sizeof(struct aesd_buffer_entry));
-#else
+		buffer->size += add_entry->size;
+		#else
 		buffer->entry[buffer->in_offs++] = *add_entry;
-#endif
+		#endif
     /**
      *
     * TODO: implement per description
