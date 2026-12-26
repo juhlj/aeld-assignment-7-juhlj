@@ -38,6 +38,14 @@ struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct
 	offset = 0;
 	#ifdef __KERNEL__
 	if (char_offset == buffer->size) {
+		if (buffer->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
+			return &buffer->entry[buffer->in_offs];
+		} else {
+			buffer -= buffer->entry[buffer->out_offs].size;
+			kfree(buffer->entry[buffer->out_offs].buffptr);
+			memset(&buffer->entry[buffer->out_offs], 0 ,sizeof(struct aesd_buffer_entry));
+			return 	&buffer->entry[buffer->out_offs];	
+		}
 		return buffer->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? &buffer->entry[buffer->in_offs] : &buffer->entry[buffer->out_offs] ;
 	}
 	#endif
@@ -86,10 +94,7 @@ void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const s
 		if (buffer->in_offs == AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
 			ent = buffer->entry[buffer->out_offs];
 			#ifdef __KERNEL__
-			kfree(ent.buffptr);
-			buffer->size -= ent.size;
-			ent.buffptr = NULL;
-			ent.size = 0;
+			buffer->size += add_entry->size;
 			#endif
 			buffer->full = true;
 			buffer->entry[buffer->out_offs++] = *add_entry;
