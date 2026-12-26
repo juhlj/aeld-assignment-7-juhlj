@@ -63,7 +63,6 @@ int aesd_release(struct inode *inode, struct file *filp)
 
    struct aesd_dev *dev = (struct aesd_dev *)filp->private_data;
    struct aesd_circular_buffer *circ_buf = &dev->circular_buff;
-   mutex_lock(&dev->lock);
     /**
      * TODO: handle release
      */
