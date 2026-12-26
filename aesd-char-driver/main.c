@@ -149,7 +149,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	    } 
     mutex_lock(&dev->lock);
     circ_buf = &dev->circular_buff;
-    if ((entryptr = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, *f_pos, &entry_rtn))) {
+    if ((entryptr = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, circ_buf->size, &entry_rtn))) {
 	entry = *(struct aesd_buffer_entry *)entryptr;
     } else {
 	if (!(entry.buffptr = kzalloc(count, GFP_KERNEL))) { 
@@ -176,7 +176,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 		goto out;
 	}	
     entry.size += cpy_len;
-    *f_pos += cpy_len;   
+    *f_pos += cpy_len;
     if (contains_newline((void *)entry.buffptr, len + cpy_len)) {
     	aesd_circular_buffer_add_entry(circ_buf, &entry);
     }
