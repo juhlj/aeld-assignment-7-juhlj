@@ -163,7 +163,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	    } 
     mutex_lock(&dev->lock);
     circ_buf = &dev->circular_buff;
-    entry = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, circ_buf->size, &entry_rtn);
+    buffer->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (entry = &circ_buf->entry[buffer->in_offs]) : (entry = &circ_buf->entry[buffer->out_offs]) ;
 	
 	
 
