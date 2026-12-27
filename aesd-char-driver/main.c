@@ -73,7 +73,7 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
     void *fill, *entry;
     ssize_t do_copy, copy_left, retval = 0;
     off_t pos = 0;
-    uint8_t index = 0;
+    uint8_t index;
 
     PDEBUG("read %zu bytes with offset %lld",count,*f_pos);
 
@@ -82,6 +82,7 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
     if (*f_pos >= circ_buf->size) {
 	return 0;
     }
+   index = circ_buf->out_offs;
     fill = kzalloc(count, GFP_KERNEL);
     	if (!fill) { 
 		return -ENOMEM;
@@ -106,7 +107,19 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 		copy_left -= do_copy;
 		(circ_buf->entry[index].size - do_copy) == 0 ? index++ : index;
 	}
+	if (circ_buf->out_offs && index < circ_buf->out_offs) {
 
+			copy_left < circ_buf->entry[index].size ? do_copy = (circ_buf->entry[index].size - copy_left) : (do_copy = circ_buf->entry[index].size) ;		
+			entry = circ_buf->entry[index].buffptr;
+				if (!entry || !do_copy) {
+					break;
+				}
+			memcpy(fill + pos, entry, do_copy);
+			pos += do_copy;
+			copy_left -= do_copy;
+			(circ_buf->entry[index].size - do_copy) == 0 ? index++ : index;
+		
+	}
     	if (copy_to_user(buf, fill, count)) {
 		goto out;
 		retval = -EFAULT;
