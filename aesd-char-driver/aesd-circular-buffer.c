@@ -41,7 +41,7 @@ struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct
 		if (buffer->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
 			return &buffer->entry[buffer->in_offs];
 		} else {
-			buffer -= buffer->entry[buffer->out_offs].size;
+			buffer->size -= buffer->entry[buffer->out_offs].size;
 			kfree(buffer->entry[buffer->out_offs].buffptr);
 			memset(&buffer->entry[buffer->out_offs], 0 ,sizeof(struct aesd_buffer_entry));
 			return 	&buffer->entry[buffer->out_offs];	
