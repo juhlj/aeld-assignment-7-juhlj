@@ -102,7 +102,7 @@ void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const s
 				buffer->size -= buffer->entry[buffer->out_offs].size;
 				buffer->entry[buffer->out_offs].buffptr = NULL;
 				buffer->entry[buffer->out_offs].size = 0;
-			{
+			}
 			#endif
 			buffer->full = true;
 			buffer->entry[buffer->out_offs++] = *add_entry;
@@ -119,7 +119,8 @@ void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const s
     * TODO: implement per description
     */
 
-}
+	}
+
 
 /**
 * Initializes the circular buffer described by @param buffer to an empty struct
