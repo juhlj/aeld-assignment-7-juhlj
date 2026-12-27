@@ -144,8 +144,8 @@ bool contains_newline(void *p, ssize_t count) {
 ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
                 loff_t *f_pos)
 {
-    void *entryptr;
-    struct aesd_buffer_entry entry;
+
+    struct aesd_buffer_entry *entry;
     size_t entry_rtn;
     struct aesd_circular_buffer *circ_buf;
     struct aesd_dev *dev;
@@ -163,26 +163,26 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	    } 
     mutex_lock(&dev->lock);
     circ_buf = &dev->circular_buff;
-    entryptr = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, circ_buf->size, &entry_rtn);
+    entry = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, circ_buf->size, &entry_rtn);
 	
 	
-	entry = *(struct aesd_buffer_entry *)entryptr;
-	if (!(entry.buffptr)) {
-		if (!(entry.buffptr = kzalloc(count, GFP_KERNEL))) { 
+
+	if (!(entry->buffptr)) {
+		if (!(entry->buffptr = kzalloc(count, GFP_KERNEL))) { 
 			return -ENOMEM;	
 		};
 	}
-    len = strnlen(entry.buffptr, entry.size);
+    len = strnlen(entry->buffptr, entry->size);
     if (len < 0) {
 	retval = len;
 	goto out;	
     }
     if (len) {
-	if (!(entry.buffptr = krealloc(entry.buffptr, count + len, GFP_KERNEL))) {
+	if (!(entry->buffptr = krealloc(entry->buffptr, count + len, GFP_KERNEL))) {
 		return -ENOMEM;
 	}
     }
-    cpy_len = strncpy_from_user(entry.buffptr + len, buf, count);
+    cpy_len = strncpy_from_user(entry->buffptr + len, buf, count);
     	if (cpy_len < 0) {
 		retval = cpy_len;
 		goto out;
@@ -191,10 +191,10 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 		retval = 0;
 		goto out;
 	}	
-    entry.size += cpy_len;
+    entry->size += cpy_len;
     *f_pos += cpy_len;
-    if (contains_newline((void *)entry.buffptr, len + cpy_len)) {
-    	aesd_circular_buffer_add_entry(circ_buf, &entry);
+    if (contains_newline((void *)entry->buffptr, len + cpy_len)) {
+    	aesd_circular_buffer_add_entry(circ_buf, entry);
     }
 
     mutex_unlock(&dev->lock);
@@ -202,10 +202,10 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 
 out:
     
-    kfree(entry.buffptr);
+    kfree(entry->buffptr);
 
-    entry.buffptr = NULL;
-    entry.size = 0;
+    entry->buffptr = NULL;
+    entry->size = 0;
     mutex_unlock(&dev->lock);
     return retval;
 
