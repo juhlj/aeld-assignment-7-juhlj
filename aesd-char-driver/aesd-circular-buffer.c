@@ -95,7 +95,7 @@ void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const s
 	struct aesd_buffer_entry ent;
 		if (buffer->in_offs == AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
 			ent = buffer->entry[buffer->out_offs];
-			#ifdef __KERNEL__
+		/*	#ifdef __KERNEL__
 			buffer->size += add_entry->size;
 			if (buffer->entry[buffer->out_offs].buffptr) {
 				kfree(buffer->entry[buffer->out_offs].buffptr);
@@ -103,7 +103,7 @@ void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const s
 				buffer->entry[buffer->out_offs].buffptr = NULL;
 				buffer->entry[buffer->out_offs].size = 0;
 			}
-			#endif
+			#endif */
 			buffer->full = true;
 			buffer->entry[buffer->out_offs++] = *add_entry;
 			return;

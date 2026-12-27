@@ -166,7 +166,12 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (entry = &circ_buf->entry[circ_buf->in_offs]) : (entry = &circ_buf->entry[circ_buf->out_offs]) ;
 	
 	
-
+	if (contains_newline(entry->buffptr, entry->size)) {
+		circ_buf->size -= entry->size;
+		entry->size = 0;
+		kfree(entry->buffptr);
+		entry->buffptr = NULL;
+	}
 	if (!(entry->buffptr)) {
 		if (!(entry->buffptr = kzalloc(count, GFP_KERNEL))) { 
 			return -ENOMEM;	
