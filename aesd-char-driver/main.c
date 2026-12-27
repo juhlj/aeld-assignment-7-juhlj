@@ -107,7 +107,8 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 		copy_left -= do_copy;
 		(circ_buf->entry[index].size - do_copy) == 0 ? index++ : index;
 	}
-	if (circ_buf->out_offs && index < circ_buf->out_offs) {
+	circ_buf->out_offs ? index = 0 : index ;
+	while (circ_buf->out_offs && index < circ_buf->out_offs) {
 
 			copy_left < circ_buf->entry[index].size ? do_copy = (circ_buf->entry[index].size - copy_left) : (do_copy = circ_buf->entry[index].size) ;		
 			entry = circ_buf->entry[index].buffptr;
