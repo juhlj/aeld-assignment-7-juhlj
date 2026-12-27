@@ -163,7 +163,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	    } 
     mutex_lock(&dev->lock);
     circ_buf = &dev->circular_buff;
-    circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (entry = &circ_buf->entry[circ_buf->in_offs]) : (entry = &circ_buf->entry[buffer->out_offs]) ;
+    circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (entry = &circ_buf->entry[circ_buf->in_offs]) : (entry = &circ_buf->entry[circ_buf->out_offs]) ;
 	
 	
 
