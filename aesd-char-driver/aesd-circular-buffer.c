@@ -37,19 +37,19 @@ struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct
 	uint8_t units = buffer->in_offs;
 	offset = 0;
 		while (offset < char_offset) {
-			offset += buffer->entry[index].size;	
-			if (index + 1 < units) {
-				index++;
-			} else {
-				if (buffer->full && !handling_out) {
-					index = 0;
-					units = buffer->out_offs;
-					handling_out = true;
-				}
-			}
+			offset += buffer->entry[index++].size;	
+			if (index == AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
+				break;			
+			} 
 		}
-
-
+	if (buffer->full) {
+		units = buffer->out_offs;
+	}
+	for (int i = 0;i < units && offset < char_offset;i++)  {
+		offset += buffer->entry[i].size;
+	}
+	//if buff full, handle index prior to buffer->out_offs
+	
 	if ((char_offset - offset) > 0) {
 		*entry_offset_byte_rtn = (char_offset - (offset - buffer->entry[index].size));
 
@@ -57,8 +57,7 @@ struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct
 	if (*entry_offset_byte_rtn > buffer->entry[index].size) {
 		return NULL;
 	}
-
-	if (index < buffer->in_offs) {
+	if (index < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
 		return &buffer->entry[index];
 	}
 	return NULL;
@@ -78,6 +77,11 @@ void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const s
 {	
 	buffer->in_offs = buffer->in_offs % AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;
 	buffer->entry[buffer->in_offs++] = *add_entry;
+	if (buffer->in_offs == AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
+		buffer->full = true;
+		buffer->out_offs = buffer->out_offs++ & AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;
+	}
+	return;
     /**
      *
     * TODO: implement per description
