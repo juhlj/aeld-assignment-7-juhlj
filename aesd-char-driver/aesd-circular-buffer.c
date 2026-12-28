@@ -36,24 +36,8 @@ struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct
 	uint8_t index = buffer->out_offs;
 	uint8_t units = buffer->in_offs;
 	offset = 0;
-	#ifdef __KERNEL__
-	if (char_offset == buffer->size) {
-		if (buffer->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
-			return &buffer->entry[buffer->in_offs];
-		} else {
-			if (buffer->entry[buffer->out_offs].buffptr) {
-				buffer->size -= buffer->entry[buffer->out_offs].size;
-				kfree(buffer->entry[buffer->out_offs].buffptr);
-			}
-			memset(&buffer->entry[buffer->out_offs], 0 ,sizeof(struct aesd_buffer_entry));
-			return 	&buffer->entry[buffer->out_offs];	
-		}
-		return buffer->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? &buffer->entry[buffer->in_offs] : &buffer->entry[buffer->out_offs] ;
-	}
-	#endif
 		while (offset < char_offset) {
 			offset += buffer->entry[index].size;	
-
 			if (index + 1 < units) {
 				index++;
 			} else {
@@ -64,6 +48,8 @@ struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct
 				}
 			}
 		}
+
+
 	if ((char_offset - offset) > 0) {
 		*entry_offset_byte_rtn = (char_offset - (offset - buffer->entry[index].size));
 
@@ -90,37 +76,14 @@ struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct
 */
 void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const struct aesd_buffer_entry *add_entry)
 {	
-
-
-	struct aesd_buffer_entry ent;
-		if (buffer->in_offs == AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
-			ent = buffer->entry[buffer->out_offs];
-		/*	#ifdef __KERNEL__
-			buffer->size += add_entry->size;
-			if (buffer->entry[buffer->out_offs].buffptr) {
-				kfree(buffer->entry[buffer->out_offs].buffptr);
-				buffer->size -= buffer->entry[buffer->out_offs].size;
-				buffer->entry[buffer->out_offs].buffptr = NULL;
-				buffer->entry[buffer->out_offs].size = 0;
-			}
-			#endif */
-			buffer->full = true;
-			buffer->entry[buffer->out_offs++] = *add_entry;
-			return;
-		}
-		#ifdef __KERNEL__
-		memcpy(&buffer->entry[buffer->in_offs++], add_entry, sizeof(struct aesd_buffer_entry));
-		buffer->size += add_entry->size;
-		#else
-		buffer->entry[buffer->in_offs++] = *add_entry;
-		#endif
+	buffer->in_offs = buffer->in_offs % AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;
+	buffer->entry[buffer->in_offs++] = *add_entry;
     /**
      *
     * TODO: implement per description
     */
 
-	}
-
+}
 
 /**
 * Initializes the circular buffer described by @param buffer to an empty struct
