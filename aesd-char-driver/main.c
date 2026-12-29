@@ -249,7 +249,7 @@ void aesd_cleanup_module(void)
     }
     cdev_del(&dev_aesd.cdev);
     mutex_destroy(&dev_aesd.lock);
-    AESD_CIRCULAR_BUFFER_FOREACH(entryptr, buffer, index);
+
     /**
      * TODO: cleanup AESD specific poritions here as necessary
      */
