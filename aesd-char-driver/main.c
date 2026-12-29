@@ -112,7 +112,6 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     struct aesd_circular_buffer *circ_buf;
     struct aesd_dev *dev;
     long cpy_len;
-    uint8_t index;
     ssize_t retval = -ENOMEM;
 	
     dev = filp->private_data;
@@ -129,7 +128,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     circ_buf = &dev->circular_buff;
     aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, *f_pos, &entry_rtn);
      
-	if (buffer->full) {
+	if (circ_buf->full) {
 		free_alloc = circ_buf->entry[circ_buf->in_offs].buffptr;
 		if (free_alloc) {
 			kfree(free_alloc);
@@ -157,7 +156,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	}
     entry->size += cpy_len;
     *f_pos += cpy_len;
-    if (memchr((void *)entry->buffptr, "\n", entry_rtn + cpy_len)) {
+    if (memchr((void *)entry->buffptr, 0x0a, entry_rtn + cpy_len)) {
     	aesd_circular_buffer_add_entry(circ_buf, entry);
     }
 
