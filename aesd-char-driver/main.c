@@ -42,7 +42,7 @@ int aesd_open(struct inode *inode, struct file *filp)
 {
     int ret;
     PDEBUG("open");
-    struct aesd_dev *dev = container_of(inode->i_cdev, struct aesd_dev, cdev);
+    struct aesd_dev *dev = (struct aesd_dev *)container_of(inode->i_cdev, struct aesd_dev, cdev);
     	if (!dev) {
 		ret = -ENODEV;
 		goto out;
@@ -76,7 +76,7 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
     uint8_t index;
 
     PDEBUG("read %zu bytes with offset %lld",count,*f_pos);
-    struct aesd_dev *dev = filp->private_data;
+    struct aesd_dev *dev = (struct aesd_dev *)filp->private_data;
     struct aesd_circular_buffer *circ_buf = &dev->circular_buff;
 
     index = circ_buf->out_offs;
