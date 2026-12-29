@@ -83,12 +83,14 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 	}
 	entry = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, *f_pos, &entry_offset);
 		if (!entry) {
+			goto out;
 			return retval;
 		}
 	mutex_unlock(&dev->lock);
     	if (copy_to_user(buf, entry->buffptr + entry_offset, entry->size - entry_offset)) {
-		goto out;
 		retval = -EFAULT;
+		goto out;
+
 	}
 	*f_pos += entry->size;
 	
@@ -96,8 +98,11 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
     /**
      * TODO: handle read
      */
+
+    return entry->size;
 out:
-    return entry->size - entry_offset;
+    mutex_unlock(&dev->lock);
+    return retval;
 }
 
 ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
@@ -125,9 +130,10 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     circ_buf = &dev->circular_buff;
     entry = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, *f_pos, &entry_rtn);
     if (!entry) {
-        if (!(entry = kzalloc(sizeof(struct aesd_buffer_entry), GFP_KERNEL))) { 
-		goto out_mutex;
-	};
+        entry = kzalloc(sizeof(struct aesd_buffer_entry), GFP_KERNEL);
+		if (!entry) { 
+			goto out_mutex;
+		};
 		
 	goto out_mutex;
     }
@@ -234,10 +240,16 @@ int aesd_init_module(void)
 
 void aesd_cleanup_module(void)
 {
+    uint8_t index;
     dev_t devno = MKDEV(aesd_major, aesd_minor);
-
+    struct aesd_buffer_entry *entry;
+    struct aesd_circular_buffer *circ_buf = &dev_aesd.circular_buff;
+    AESD_CIRCULAR_BUFFER_FOREACH(entry, circ_buf, index) {
+	entry->buffptr ? kfree(entry->buffptr) : entry->buffptr ;
+    }
     cdev_del(&dev_aesd.cdev);
     mutex_destroy(&dev_aesd.lock);
+    AESD_CIRCULAR_BUFFER_FOREACH(entryptr, buffer, index);
     /**
      * TODO: cleanup AESD specific poritions here as necessary
      */
