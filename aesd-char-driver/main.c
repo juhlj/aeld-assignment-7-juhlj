@@ -114,6 +114,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     struct aesd_circular_buffer *circ_buf;
     struct aesd_dev *dev;
     long cpy_len;
+    uint8_t index;
     ssize_t retval = -ENOMEM;
 	
     dev = filp->private_data;
@@ -128,13 +129,9 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	return -EINTR;
     }
     circ_buf = &dev->circular_buff;
-    entry = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, *f_pos, &entry_rtn);
-    if (!entry) {
-        entry = kzalloc(sizeof(struct aesd_buffer_entry), GFP_KERNEL);
-		if (!entry) { 
-			goto out_mutex;
-		}
-    }
+    index = circ_buf->in_offs % AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;
+    entry = &circ_buf->entry[index];
+
 	if (circ_buf->full) {
 		free_alloc = circ_buf->entry[circ_buf->in_offs].buffptr;
 		if (free_alloc) {
@@ -166,7 +163,6 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     if (memchr((void *)entry->buffptr, 0x0a, entry->size)) {
     	aesd_circular_buffer_add_entry(circ_buf, entry);
     }
-    kfree(entry);
     mutex_unlock(&dev->lock);
     return cpy_len;
 
@@ -177,7 +173,7 @@ out:
     entry->buffptr = NULL;
     entry->size = 0;
 out_mutex:
-    kfree(entry);
+
     mutex_unlock(&dev->lock);
     return retval;
 
