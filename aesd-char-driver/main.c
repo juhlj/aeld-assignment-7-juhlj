@@ -125,7 +125,8 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     circ_buf = &dev->circular_buff;
     entry = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, *f_pos, &entry_rtn);
     if (!entry) {
-        return -ENOBUFS;
+        retval = -ENOBUFS;
+	goto out_mutex;
     }
 	if (circ_buf->full) {
 		free_alloc = circ_buf->entry[circ_buf->in_offs].buffptr;
@@ -168,6 +169,7 @@ out:
 
     entry->buffptr = NULL;
     entry->size = 0;
+out_mutex:
     mutex_unlock(&dev->lock);
     return retval;
 
