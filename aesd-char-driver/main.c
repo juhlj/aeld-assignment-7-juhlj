@@ -133,9 +133,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
         entry = kzalloc(sizeof(struct aesd_buffer_entry), GFP_KERNEL);
 		if (!entry) { 
 			goto out_mutex;
-		};
-		
-	goto out_mutex;
+		}
     }
 	if (circ_buf->full) {
 		free_alloc = circ_buf->entry[circ_buf->in_offs].buffptr;
