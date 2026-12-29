@@ -110,7 +110,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 {
     void *free_alloc;
     struct aesd_buffer_entry *entry;
-    size_t entry_rtn;
+
     struct aesd_circular_buffer *circ_buf;
     struct aesd_dev *dev;
     long cpy_len;
@@ -143,12 +143,12 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 			return -ENOMEM;	
 		};
 	}
-    if (entry_rtn) {
-	if (!(entry->buffptr = krealloc(entry->buffptr, count + entry_rtn, GFP_KERNEL))) {
+    if (entry->size) {
+	if (!(entry->buffptr = krealloc(entry->buffptr, count + entry->size, GFP_KERNEL))) {
 		return -ENOMEM;
 	}
     }
-    cpy_len = strncpy_from_user(entry->buffptr + entry_rtn, buf, count);
+    cpy_len = strncpy_from_user(entry->buffptr + entry->size, buf, count);
     	if (cpy_len < 0) {
 		retval = cpy_len;
 		goto out;
