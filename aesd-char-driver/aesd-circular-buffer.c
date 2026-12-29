@@ -31,35 +31,26 @@
 struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct aesd_circular_buffer *buffer,
             size_t char_offset, size_t *entry_offset_byte_rtn )
 {
-	bool handling_out = false;
 	size_t offset;
 	uint8_t index = buffer->out_offs;
-	uint8_t units = buffer->in_offs;
+
 	offset = 0;
-		while (offset < char_offset) {
-			offset += buffer->entry[index++].size;	
-			if (index == AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
-				break;			
-			} 
-		}
-	if (buffer->full) {
-		units = buffer->out_offs;
-	}
-	for (int i = 0;i < units && offset < char_offset;i++)  {
-		offset += buffer->entry[i].size;
-	}
-	//if buff full, handle index prior to buffer->out_offs
+	for (int i = 0;i < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;i++) {
+
+		offset += buffer->entry[index].size;	
+
+		if (offset > char_offset) {
+			*entry_offset_byte_rtn = (char_offset) - (offset - buffer->entry[index].size);
+			return &buffer->entry[index];
 	
-	if ((char_offset - offset) > 0) {
-		*entry_offset_byte_rtn = (char_offset - (offset - buffer->entry[index].size));
+		}
+		index++;
+		index = index % AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;
 
 	}
-	if (*entry_offset_byte_rtn > buffer->entry[index].size) {
-		return NULL;
-	}
-	if (index < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
-		return &buffer->entry[index];
-	}
+
+	//if buff full, handle index prior to buffer->out_offs
+	
 	return NULL;
     /**
     * TODO: implement per description
@@ -75,12 +66,17 @@ struct aesd_buffer_entry *aesd_circular_buffer_find_entry_offset_for_fpos(struct
 */
 void aesd_circular_buffer_add_entry(struct aesd_circular_buffer *buffer, const struct aesd_buffer_entry *add_entry)
 {	
-	buffer->in_offs = buffer->in_offs % AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;
-	buffer->entry[buffer->in_offs++] = *add_entry;
-	if (buffer->in_offs == AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED || buffer->full) {
-		buffer->full = true;
-		buffer->out_offs = buffer->out_offs++ % AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;
+	if (buffer->full) {
+		buffer->out_offs++;
+		buffer->out_offs = buffer->out_offs % AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;
 	}
+
+	buffer->entry[buffer->in_offs++] = *add_entry;
+
+	if (buffer->in_offs == AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) {
+		buffer->full = true;
+	}
+	buffer->in_offs = buffer->in_offs % AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;
 	return;
     /**
      *
