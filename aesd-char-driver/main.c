@@ -40,18 +40,15 @@ MODULE_LICENSE("Dual BSD/GPL");
 
 int aesd_open(struct inode *inode, struct file *filp)
 {
-    int ret;
     PDEBUG("open");
     struct aesd_dev *dev = (struct aesd_dev *)container_of(inode->i_cdev, struct aesd_dev, cdev);
     	if (!dev) {
-		ret = -ENODEV;
-		goto out;
+		return -ENODEV;
 	}
     filp->private_data = dev;
     
     return 0;
-    out:
-    return ret;
+    
     	
 }
 
@@ -127,7 +124,9 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     }
     circ_buf = &dev->circular_buff;
     entry = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, *f_pos, &entry_rtn);
-     
+    if (!entry) {
+        return -ENOBUF;
+    }
 	if (circ_buf->full) {
 		free_alloc = circ_buf->entry[circ_buf->in_offs].buffptr;
 		if (free_alloc) {
