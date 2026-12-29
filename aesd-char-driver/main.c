@@ -70,86 +70,48 @@ int aesd_release(struct inode *inode, struct file *filp)
 ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
                 loff_t *f_pos)
 {
-    void *fill, *entry;
-    ssize_t do_copy, copy_left, retval = 0;
-    off_t pos = 0;
+
+    struct aesd_buffer_entry *entry;
+    ssize_t entry_offset, retval = 0;
     uint8_t index;
 
     PDEBUG("read %zu bytes with offset %lld",count,*f_pos);
-
     struct aesd_dev *dev = filp->private_data;
     struct aesd_circular_buffer *circ_buf = &dev->circular_buff;
-    if (*f_pos >= circ_buf->size) {
-	return 0;
-    }
-   index = circ_buf->out_offs;
-    fill = kzalloc(count, GFP_KERNEL);
-    	if (!fill) { 
-		return -ENOMEM;
-	} 
 
-	copy_left = count;
-	mutex_lock(&dev->lock);
-	
-	while (copy_left && index < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED) 
-	{
-		copy_left < circ_buf->entry[index].size ? do_copy = (circ_buf->entry[index].size - copy_left) : (do_copy = circ_buf->entry[index].size) ;
+    index = circ_buf->out_offs;
 
-		entry = circ_buf->entry[index].buffptr;
-
-			if (!entry || !do_copy) {
-				break;
-			}
-
-		memcpy(fill + pos, entry, do_copy);
-
-		pos += do_copy;
-		copy_left -= do_copy;
-		(circ_buf->entry[index].size - do_copy) == 0 ? index++ : index;
+	if (mutex_lock_interruptible(&dev->lock) == -EINTR) {
+		return -EINTR;
 	}
-	circ_buf->out_offs ? index = 0 : index ;
-	while (circ_buf->out_offs && index < circ_buf->out_offs) {
-
-			copy_left < circ_buf->entry[index].size ? do_copy = (circ_buf->entry[index].size - copy_left) : (do_copy = circ_buf->entry[index].size) ;		
-			entry = circ_buf->entry[index].buffptr;
-				if (!entry || !do_copy) {
-					break;
-				}
-			memcpy(fill + pos, entry, do_copy);
-			pos += do_copy;
-			copy_left -= do_copy;
-			(circ_buf->entry[index].size - do_copy) == 0 ? index++ : index;
-		
-	}
-    	if (copy_to_user(buf, fill, count)) {
+	entry = aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, *f_pos, &entry_offset);
+		if (!entry) {
+			return retval;
+		}
+	mutex_unlock(&dev->lock);
+    	if (copy_to_user(buf, entry->buffptr + entry_offset, entry->size - entry_offset)) {
 		goto out;
 		retval = -EFAULT;
 	}
-	*f_pos += pos;
-	mutex_unlock(&dev->lock);
+	*f_pos += entry->size;
+	
+
     /**
      * TODO: handle read
      */
 out:
-    kfree(fill);
-    return pos;
+    return entry->size - entry_offset;
 }
-bool contains_newline(void *p, ssize_t count) {
-	if (memchr(p, 0x0a, count)) {
-		return true;	
-	}
-	return false;
 
-}
 ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
                 loff_t *f_pos)
 {
-
+    void *free_alloc;
     struct aesd_buffer_entry *entry;
     size_t entry_rtn;
     struct aesd_circular_buffer *circ_buf;
     struct aesd_dev *dev;
-    long len, cpy_len;
+    long cpy_len;
     uint8_t index;
     ssize_t retval = -ENOMEM;
 	
@@ -161,33 +123,30 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	    if (!count && !buf) {
 		return -EINVAL;
 	    } 
-    mutex_lock(&dev->lock);
+    if (mutex_lock_interruptible(&dev->lock) == -EINTR) {
+	return -EINTR;
+    }
     circ_buf = &dev->circular_buff;
-    circ_buf->in_offs < AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED ? (entry = &circ_buf->entry[circ_buf->in_offs]) : (entry = &circ_buf->entry[circ_buf->out_offs]) ;
-	
-	
-	if (contains_newline(entry->buffptr, entry->size)) {
-		circ_buf->size -= entry->size;
-		entry->size = 0;
-		kfree(entry->buffptr);
-		entry->buffptr = NULL;
+    aesd_circular_buffer_find_entry_offset_for_fpos(circ_buf, *f_pos, &entry_rtn);
+     
+	if (buffer->full) {
+		free_alloc = circ_buf->entry[circ_buf->in_offs].buffptr;
+		if (free_alloc) {
+			kfree(free_alloc);
+			memset(&circ_buf->entry[circ_buf->in_offs], 0, sizeof(struct aesd_buffer_entry));
+		}
 	}
 	if (!(entry->buffptr)) {
 		if (!(entry->buffptr = kzalloc(count, GFP_KERNEL))) { 
 			return -ENOMEM;	
 		};
 	}
-    len = strnlen(entry->buffptr, entry->size);
-    if (len < 0) {
-	retval = len;
-	goto out;	
-    }
-    if (len) {
-	if (!(entry->buffptr = krealloc(entry->buffptr, count + len, GFP_KERNEL))) {
+    if (entry_rtn) {
+	if (!(entry->buffptr = krealloc(entry->buffptr, count + entry_rtn, GFP_KERNEL))) {
 		return -ENOMEM;
 	}
     }
-    cpy_len = strncpy_from_user(entry->buffptr + len, buf, count);
+    cpy_len = strncpy_from_user(entry->buffptr + entry_rtn, buf, count);
     	if (cpy_len < 0) {
 		retval = cpy_len;
 		goto out;
@@ -195,10 +154,10 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	if (!cpy_len) {
 		retval = 0;
 		goto out;
-	}	
+	}
     entry->size += cpy_len;
     *f_pos += cpy_len;
-    if (contains_newline((void *)entry->buffptr, len + cpy_len)) {
+    if (memchr((void *)entry->buffptr, "\n", entry_rtn + cpy_len)) {
     	aesd_circular_buffer_add_entry(circ_buf, entry);
     }
 
