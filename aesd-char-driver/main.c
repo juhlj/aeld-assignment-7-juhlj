@@ -132,9 +132,8 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     index = circ_buf->in_offs % AESDCHAR_MAX_WRITE_OPERATIONS_SUPPORTED;
     entry = &circ_buf->entry[index];
 
-	if (circ_buf->full) {
-		free_alloc = circ_buf->entry[circ_buf->in_offs].buffptr;
-		if (free_alloc) {
+	if (circ_buf->full && circ_buf->entry[index].buffptr) {
+		if (memchr(free_alloc, 0x0a, circ_buf->entry[index].size)) {
 			kfree(free_alloc);
 			memset(&circ_buf->entry[circ_buf->in_offs], 0, sizeof(struct aesd_buffer_entry));
 		}
