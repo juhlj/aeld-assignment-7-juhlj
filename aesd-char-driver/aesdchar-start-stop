@@ -1,0 +1,14 @@
+#!/bin/sh
+case "$1" in
+	start)
+	echo "Starting aesdchar"
+	start-stop-daemon -S -n aesdchar -a /bin/aesdchar_load
+	;;
+	stop)
+	Echo "Terminating aesdchar"
+	start-stop-daemon -K -n aesdchar -a /bin/aesdchar_unload
+	;;
+*)
+	echo "Usage $0 {start|stop}"
+	exit 1
+esac
