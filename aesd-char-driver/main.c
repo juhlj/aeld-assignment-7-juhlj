@@ -55,12 +55,6 @@ int aesd_open(struct inode *inode, struct file *filp)
 int aesd_release(struct inode *inode, struct file *filp)
 {
    PDEBUG("release");
-
-   struct aesd_dev *dev = (struct aesd_dev *)filp->private_data;
-   struct aesd_circular_buffer *circ_buf = &dev->circular_buff;
-    /**
-     * TODO: handle release
-     */
     return 0;
 }
 
@@ -108,7 +102,6 @@ out:
 ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
                 loff_t *f_pos)
 {
-    void *free_alloc;
     struct aesd_buffer_entry *entry;
 
     struct aesd_circular_buffer *circ_buf;
@@ -171,8 +164,6 @@ out:
 
     entry->buffptr = NULL;
     entry->size = 0;
-out_mutex:
-
     mutex_unlock(&dev->lock);
     return retval;
 
