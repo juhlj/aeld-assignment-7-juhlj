@@ -151,7 +151,6 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 		goto out;
 	}
     entry->size += cpy_len;
-    *f_pos += cpy_len;
     if (memchr((void *)entry->buffptr, 0x0a, entry->size)) {
     	aesd_circular_buffer_add_entry(circ_buf, entry);
     }
