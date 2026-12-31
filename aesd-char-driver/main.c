@@ -69,7 +69,12 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
     PDEBUG("read %zu bytes with offset %lld",count,*f_pos);
     struct aesd_dev *dev = (struct aesd_dev *)filp->private_data;
     struct aesd_circular_buffer *circ_buf = &dev->circular_buff;
-
+    if (!count) {
+	return retval;
+    }
+    if (!buf) {
+	return -EINVAL;
+    }
     index = circ_buf->out_offs;
 
 	if (mutex_lock_interruptible(&dev->lock) == -EINTR) {
@@ -80,20 +85,22 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 			goto out;
 			return retval;
 		}
+	count < entry->size - entry_offset ? (retval = count) : (retval = entry->size - entry_offset) ;
+
 	mutex_unlock(&dev->lock);
-    	if (copy_to_user(buf, entry->buffptr + entry_offset, entry->size - entry_offset)) {
+    	if (copy_to_user(buf, entry->buffptr + entry_offset, retval)) {
 		retval = -EFAULT;
 		goto out;
 
 	}
-	*f_pos += entry->size;
+	*f_pos += retval;;
 	
 
     /**
      * TODO: handle read
      */
 
-    return entry->size;
+    return retval;
 out:
     mutex_unlock(&dev->lock);
     return retval;
@@ -113,11 +120,14 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
     dev = filp->private_data;
 
 	    if (count >= KMALLOC_MAX_SIZE) {
-		return -ENOMEM;
+		return -EOVERFLOW;
 	    }
-	    if (!count && !buf) {
-		return -EINVAL;
+	    if (!count) {
+		return 0;
 	    } 
+	    if (!buf) {
+		return -EINVAL;
+	    }
     if (mutex_lock_interruptible(&dev->lock) == -EINTR) {
 	return -EINTR;
     }
