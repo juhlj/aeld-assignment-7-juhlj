@@ -89,8 +89,7 @@ ssize_t aesd_read(struct file *filp, char __user *buf, size_t count,
 
 	mutex_unlock(&dev->lock);
     	if (copy_to_user(buf, entry->buffptr + entry_offset, retval)) {
-		retval = -EFAULT;
-		goto out;
+		return -EFAULT;
 
 	}
 	*f_pos += retval;;
@@ -143,12 +142,14 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 	}
 	if (!(entry->buffptr)) {
 		if (!(entry->buffptr = kzalloc(count, GFP_KERNEL))) { 
-			return -ENOMEM;	
+			retval = -ENOMEM;
+			goto out_mutex;
 		};
 	}
     if (entry->size) {
 	if (!(entry->buffptr = krealloc(entry->buffptr, count + entry->size, GFP_KERNEL))) {
-		return -ENOMEM;
+		retval = -ENOMEM;
+		goto out_mutex;
 	}
     }
     cpy_len = strncpy_from_user(entry->buffptr + entry->size, buf, count);
@@ -170,6 +171,7 @@ ssize_t aesd_write(struct file *filp, const char __user *buf, size_t count,
 out:
     
     kfree(entry->buffptr);
+out_mutex:
 
     entry->buffptr = NULL;
     entry->size = 0;
